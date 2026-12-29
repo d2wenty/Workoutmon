@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workoutmon</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#262422">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1ece1,#141210);--shell:light-dark(#e2dccd,#2a2622);--ink:light-dark(#1d1a16,#f2ede4);--mut:light-dark(#6b6358,#a89e90);--acc:#d63a2f;--lcd:#b8c497;--dot:#1f2a18;--btn:light-dark(#fff,#3a3530)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;border-radius:14px;min-height:52px;cursor:pointer;touch-action:manipulation;padding:0 12px}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:520px;margin:0 auto;padding:16px 16px 96px}
+h1{font:400 32px/1.05 Silkscreen,monospace;margin:4px 0 12px}
+.dev{background:var(--shell);border-radius:28px;padding:16px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.lcd{background:var(--lcd);border-radius:12px;padding:8px;border:4px solid #4a4e3f}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+#st{font:400 14px Silkscreen,monospace;color:var(--dot);min-height:21px;text-align:center;margin-top:4px}
+</style>
+<main>
+<h1>Workoutmon</h1>
+<div class="dev"><div class="lcd"><canvas id="cv" aria-label="Your monster"></canvas><div id="st"></div></div></div>
+<style>
+.ui{margin-top:16px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.big{min-height:84px;font-size:22px;font-weight:800;background:var(--acc);color:#fff}
+.sec{background:var(--btn);font-weight:600;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.on{background:var(--ink);color:var(--bg)}
+.card{background:var(--btn);border-radius:18px;padding:16px}
+.card h2{font:800 28px/1.1 Rubik,sans-serif;margin:0}
+.cnt{font:400 20px Silkscreen,monospace;color:var(--acc);margin:6px 0}
+.cue{margin:0}
+.eq{color:var(--mut);font-size:15px;margin:8px 0 0}
+.lbl{color:var(--mut);font-size:14px;margin:0}
+.timer{font:400 52px Silkscreen,monospace;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{flex:1 1 28%}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:8px;max-width:92vw;z-index:9}
+#toast button{background:transparent;color:var(--bg);text-decoration:underline;min-height:44px}
+</style>
+<div class="ui" id="ui"></div>
+</main>
+<div id="toast" role="status"><span id="tt"></span><button id="undo">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const DAY=864e5,K='workoutmon.v1';
+
+/* ---------- moves ---------- */
+const MOVES=[
+['overunder','Over/unders','f','pair',10,'core',0,0,'On your back beside the chair. Legs together: lift them over the seat, then back under.','Needs a chair. No chair: clear a water bottle instead.'],
+['scissors','Chair scissors','f','pair',10,'core',0,0,'One foot above the seat, one below, then switch. Squeeze your core the whole time.','Needs a chair. No chair: scissor over a water bottle.'],
+['ttwist','T twists','f','pair',10,'core',0,0,'On your back, arms out in a T. Knees drop to one side, then the other.',''],
+['crunch','Crunches','f','single',20,'core',0,0,'Knees bent, lift your shoulders, lower slow.',''],
+['deadbug','Dead bugs','fg','pair',10,'core',0,0,'On your back, arms up, knees up. Lower the opposite arm and leg. Keep your low back down.',''],
+['revcrunch','Reverse crunches','fg','single',20,'core',0,0,'Knees in toward your chest, lift your hips a little, lower slow.',''],
+['birddog','Bird dogs','f','pair',10,'core',0,0,'Hands and knees. Reach the opposite arm and leg, hold a beat, switch.',''],
+['plank','Reverse plank','f','hold',30,'core',0,1,'Propped on your elbows, hips up. Elbows right under your shoulders.','Towel or grippy mat under your elbows. Shoulder pinch: swap it.'],
+['butterfly','Butterfly','f','single',20,'legs',0,0,'On your back, knees up like a mountain. Open them wide, bring them back.',''],
+['bridge','Glute bridges','f','single',20,'legs',0,0,'On your back, feet flat. Push your hips up, squeeze, lower.',''],
+['squat','Chair squats','f','single',20,'legs',1,0,'Sit back until you touch the chair, stand up tall.',''],
+['revlunge','Reverse lunges','f','pair',10,'legs',1,0,'Step back, drop the back knee, return. Hold the chair for balance.',''],
+['stepup','Step-ups','f','pair',10,'legs',1,0,'Step up onto a stair and down.','Use a stair, not a chair. No stair: swap to reverse lunges.'],
+['kata','Kata arms','f','pair',10,'upper',0,1,'Face down. Sweep one arm from overhead to behind your back, then the other.','Shoulder pinch: swap it.'],
+['wallpush','Wall push-ups','f','single',20,'upper',1,1,'Hands on the wall, body straight. Chest to the wall and back.',''],
+['neck','Neck curls','f','single',20,'neck',0,0,'Lie back with your head off the edge. Curl up to level, slow.','No edge: lie flat, tuck your chin, lift your head a little.'],
+['march','March in place','f','hold',60,'cardio',1,0,'Knees up, arms swinging.',''],
+['bike','Bike','g','min',10,'cardio',0,0,'Steady pedaling.',''],
+['legpress','Leg press','g','reps',12,'legs',0,0,'Push the platform away with your feet. Don\u2019t lock your knees.',''],
+['rdl','Romanian deadlift','g','reps',10,'legs',1,1,'Dumbbells, soft knees, hinge your hips back, stand tall.',''],
+['lunges','Walking lunges','g','pair',10,'legs',1,0,'Step forward, drop the back knee, keep walking.',''],
+['cablecrunch','Cable crunch','g','reps',15,'core',0,0,'Kneel, hold the rope by your head, crunch down.',''],
+['pallof','Pallof press','g','pair',12,'core',1,0,'Cable at chest height. Press straight out, don\u2019t let it twist you. Both sides.',''],
+['chest','Chest press','g','reps',10,'upper',0,1,'Machine. Push forward, control it back.',''],
+['row','Seated row','g','reps',12,'upper',0,1,'Pull the handle to your stomach, squeeze your shoulder blades.',''],
+['pulldown','Lat pulldown','g','reps',10,'upper',0,1,'Pull the bar to your upper chest, slow on the way up.',''],
+['facepull','Face pull','g','reps',15,'upper',1,1,'Rope to your face, elbows high.',''],
+['opens','Finger opens','h','each',15,'hands',0,0,'Rubber band around your fingertips. Spread wide, relax.',''],
+['wrist','Wrist curls','h','each',10,'hands',0,0,'Palm down 10, then palm up 10. A water bottle is plenty.',''],
+['grip','Grippers','h','each',10,'hands',0,0,'Light. Stop with a few left in the tank.','']
+].map(([id,n,mo,k,c,cat,st,h,cue,eq])=>({id,n,mo,k,c,cat,st,h,cue,eq}));
+const BONUS=[{id:'cycling',n:'Cycling',f:1,c:'cardio'},{id:'climbing',n:'Climbing',f:1.5,c:'upper'},{id:'walk',n:'Walk',f:.5,c:'cardio'},{id:'other',n:'Other',f:1,c:'cardio'}];
+const TGT={core:.4,legs:.3,upper:.15,neck:.05,cardio:.1};
+const label=m=>({pair:m.c+' pairs \u00b7 both sides = 1',single:m.c+' reps',reps:m.c+' reps',hold:m.c+' sec',min:m.c+' min',each:m.c+' each hand'})[m.k];
+
+/* ---------- state ---------- */
+const blank=()=>({meta:{stage:0,maxSeen:0,stageSince:0,cooked:'',del:[],saved:0},days:{}});
+let S=blank();
+try{const s=JSON.parse(localStorage.getItem(K));if(s&&s.meta)S=s}catch(e){}
+S.meta.del||=[];
+const now=()=>{const t=Date.now();if(t>S.meta.maxSeen)S.meta.maxSeen=t;return S.meta.maxSeen};
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const today=()=>dkey(now());
+const all=()=>Object.values(S.days).flat();
+const lastT=()=>all().reduce((a,e)=>Math.max(a,e.t),0);
+const total=()=>all().reduce((a,e)=>a+e.u,0);
+const recent=()=>{const n=now();return all().filter(e=>n-e.t<7*DAY)};
+const units7=()=>recent().reduce((a,e)=>a+e.u,0);
+const cat7=()=>recent().reduce((o,e)=>(o[e.c]=(o[e.c]||0)+e.u,o),{});
+const cooked=()=>S.meta.cooked===today();
+const handsOK=()=>{if(cooked())return false;const h=all().filter(e=>e.c==='hands');if(!h.length)return true;const last=Math.max(...h.map(e=>e.t));return (new Date(today())-new Date(dkey(last)))/DAY>=6};
+const mood=()=>{const l=lastT(),g=l?(now()-l)/DAY:99;if(g>=6)return'sleepy';if(g>=3)return'hungry';return units7()>=4?'happy':'ok'};
+const NAMES=['Egg','Thumpet'];
+
+/* ---------- storage ---------- */
+function save(){S.meta.saved=Date.now();try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+try{navigator.storage?.persist?.()}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- sound + buzz ---------- */
+let AC=null;
+function beep(ns){try{AC||=new (window.AudioContext||window.webkitAudioContext)();let t=AC.currentTime;for(const f of ns){const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.13);t+=.13}}catch(e){}}
+const buzz=p=>{try{navigator.vibrate?.(p)}catch(e){}};
+
+/* ---------- monster ---------- */
+const A={x:12,tick:0,react:0,flash:0,notes:[],msg:'',msgUntil:0};
+function say(m,ms){A.msg=m;A.msgUntil=Date.now()+ms}
+function evolve(){
+  const m=S.meta,n=now();
+  if(m.stage===0&&total()>=3){m.stage=1;m.stageSince=n;A.flash=10;A.react=Date.now()+3500;say('Thumpet hatched!',5000);beep([523,659,784,1047]);buzz([60,60,60]);save()}
+  const l=lastT();
+  if(m.stage>1&&l&&(n-l)/DAY>=10&&(n-m.stageSince)/DAY>=10){m.stage--;m.stageSince=n;save()}
+}
+const EGG=['.......##.......','.....##..##.....','....#......#....','...#........#...','...#..##....#...','..#..#..#....#..','..#...##.....#..','.#............#.','.#..#.....##..#.','.#.#.#...#..#.#.','.#..#.....##..#.','.#............#.','.#............#.','..#..........#..','...##......##...','.....######.....'];
+const CR1=[[9,2],[10,3],[9,4],[10,5]],CR2=[[5,11],[6,12],[5,13],[6,14]];
+const BODY=['................','.......##.......','......#..#......','.....######.....','...##......##...','..#..........#..','.#............#.','.#............#.','.#............#.','.#............#.','..#..........#..','..#..........#..','...##......##...','....########....','....##....##....','................'];
+const EYES={open:[[5,6],[6,6],[9,6],[10,6],[5,7],[6,7],[9,7],[10,7]],shut:[[5,7],[6,7],[9,7],[10,7]],happy:[[6,6],[9,6],[5,7],[7,7],[8,7],[10,7]]};
+const MOUTH={ok:[[7,9],[8,9]],happy:[[7,9],[8,9],[7,10],[8,10]],flat:[[6,9],[7,9],[8,9],[9,9]]};
+const NOTE=['..##.','..#.#','..#..','###..','###..'],HEART=['.#.#.','#####','.###.','..#..'],ZZ=['###','..#','.#.','###'];
+const W=40,H=24,cv=$('#cv'),cx=cv.getContext('2d'),G=new Uint8Array(W*H);let cell=8;
+function size(){const w=cv.clientWidth||320,d=devicePixelRatio||1;cell=Math.max(4,Math.floor(w/W));cv.width=W*cell*d;cv.height=H*cell*d;cx.setTransform(d,0,0,d,0,0);paint()}
+const ro=new ResizeObserver(size);ro.observe(cv);
+const put=(x,y)=>{if(x>=0&&x<W&&y>=0&&y<H)G[y*W+x]=1};
+const spr=(rows,ox,oy)=>rows.forEach((r,y)=>[...r].forEach((c,x)=>c==='#'&&put(ox+x,oy+y)));
+const pts=(l,ox,oy)=>l.forEach(([x,y])=>put(ox+x,oy+y));
+function frame(){
+  G.fill(0);const t=A.tick,st=S.meta.stage,md=mood(),hop=Date.now()<A.react;
+  if(st===0){
+    const ox=12+(t%10===0?-1:t%10===5?1:0);spr(EGG,ox,5);
+    const tt=total();if(tt>=1)pts(CR1,ox,5);if(tt>=2)pts(CR2,ox,5);return;
+  }
+  const sleepy=md==='sleepy',hungry=md==='hungry';
+  if(!sleepy&&!hop&&t%(hungry?6:3)===0){A.x+=Math.random()<.5?-1:1;A.x=Math.max(1,Math.min(23,A.x))}
+  let y=6;if(hop)y-=t%2?2:0;else if(!sleepy&&t%2)y+=0;else if(hungry)y+=1;
+  if(!sleepy&&!hop&&t%2)y+=1;
+  spr(BODY,A.x,y);
+  const blink=t%17===0;
+  pts(sleepy||blink?EYES.shut:hop?EYES.happy:EYES.open,A.x,y);
+  pts(hop?MOUTH.happy:hungry?MOUTH.flat:MOUTH.ok,A.x,y);
+  if(hop)spr(HEART,A.x+5,Math.max(0,y-5));
+  if(sleepy&&t%8<5)spr(ZZ,Math.min(36,A.x+14),1+(t%8>2?0:1));
+  if(md==='happy'&&!hop&&t%28===0)A.notes.push({x:A.x+13,y:6,l:7});
+  A.notes=A.notes.filter(n=>n.l>0);A.notes.forEach(n=>{spr(NOTE,Math.min(35,n.x),n.y);n.y--;n.l--});
+}
+function paint(){
+  const s=cell,inv=A.flash>0&&A.flash%2;
+  cx.fillStyle='#b8c497';cx.fillRect(0,0,W*s,H*s);
+  for(let i=0;i<W*H;i++){const on=G[i]^(inv?1:0);cx.fillStyle=on?'#1f2a18':'rgba(31,42,24,.07)';cx.fillRect((i%W)*s,((i/W)|0)*s,s-1,s-1)}
+}
+setInterval(()=>{A.tick++;if(A.flash>0)A.flash--;frame();paint();$('#st').textContent=Date.now()<A.msgUntil?A.msg:NAMES[Math.min(S.meta.stage,1)]},220);
+setInterval(()=>{evolve()},60000);
+
+/* ---------- logging ---------- */
+let lastLog=null,tmo=0;
+function log(mid,u,c){
+  const t=now(),d=dkey(t),e={id:t.toString(36)+Math.random().toString(36).slice(2,6),t,m:mid,u,c};
+  (S.days[d]||=[]).push(e);lastLog={e,d};
+  save(d);A.react=Date.now()+1800;beep([784,1047]);evolve();
+  clearTimeout(tmo);$('#tt').textContent='Logged';$('#toast').style.display='flex';
+  tmo=setTimeout(()=>{$('#toast').style.display='none';lastLog=null},12000);
+}
+$('#undo').onclick=()=>{
+  if(!lastLog)return;const{e,d}=lastLog;
+  S.days[d]=(S.days[d]||[]).filter(x=>x.id!==e.id);S.meta.del.push(e.id);S.meta.del=S.meta.del.slice(-200);
+  save(d);lastLog=null;$('#toast').style.display='none';
+  if(sess&&sess.after){sess.sets=Math.max(0,sess.sets-1);if(!sess.sets){sess.after=false}}view();
+};
+
+/* ---------- views ---------- */
+let sess=null,bsel=null,timer=0,bk=false;
+const hsh=t=>{let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)};
+const enc=()=>{const j=JSON.stringify(S);return btoa(unescape(encodeURIComponent(JSON.stringify({v:1,s:j,h:hsh(j+'wmon')}))))};
+const fresh=()=>total()===0&&S.meta.stage===0;
+const ui=$('#ui');
+function pool(){const m=sess.mode,cd=cooked();return MOVES.filter(x=>x.mo.includes(m[0])&&!(cd&&x.h)&&(!sess.stand||x.st))}
+function pick(){
+  let p=pool().filter(x=>!sess.done.has(x.id)&&!sess.skip.has(x.id));
+  if(!p.length){sess.skip.clear();p=pool().filter(x=>!sess.done.has(x.id))}
+  if(!p.length){sess.done.clear();p=pool()}
+  if(!p.length)return null;
+  if(sess.mode==='hands')return p[0];
+  const c=cat7(),tot=Object.values(c).reduce((a,b)=>a+b,0);
+  const sc=x=>(TGT[x.cat]||0)-(tot?(c[x.cat]||0)/tot:0)+Math.random()*.25;
+  return p.sort((a,b)=>sc(b)-sc(a))[0];
+}
+function next(){clearInterval(timer);sess.cur=pick();sess.sets=0;sess.after=false;view()}
+function view(){
+  clearInterval(timer);
+  if(!sess&&bsel===undefined){bsel=null}
+  if(sess){
+    const m=sess.cur;
+    if(!m){ui.innerHTML=`<div class="card"><h2>Nothing fits right now</h2><p class="cue">Turn off Standing only or Hands are cooked.</p></div><button class="sec" data-a="end">Back</button>`;return}
+    if(sess.after){
+      ui.innerHTML=`<div class="card"><h2>${m.n}</h2><div class="cnt">Set ${sess.sets} done</div></div>
+<div class="row"><button class="big" data-a="again">Another set</button><button class="big" data-a="next">Next move</button></div>
+<button class="sec" data-a="end">Done for now</button>`;return}
+    ui.innerHTML=`<div class="card">${sess.sets?`<p class="lbl">Set ${sess.sets+1}</p>`:''}<h2>${m.n}</h2><div class="cnt">${label(m)}</div><p class="cue">${m.cue}</p>${m.eq?`<p class="eq">${m.eq}</p>`:''}</div>
+${m.k==='hold'?`<div class="timer" id="tm">${m.c}</div><button class="sec" data-a="hold">Start timer</button>`:''}
+<button class="big" data-a="done">Done</button>
+<div class="row"><button class="sec" data-a="swap">Swap</button>${sess.mode==='hands'?`<button class="sec" data-a="end">Stop</button>`:`<button class="sec ${sess.stand?'on':''}" data-a="stand">Standing only</button>`}</div>
+${sess.mode==='hands'?'':`<button class="sec" data-a="end">Done for now</button>`}`;return}
+  if(bk){
+    ui.innerHTML=`<div class="card"><h2>Backup</h2><p class="cue">Copy the code and keep it somewhere safe, like a note or an email to yourself.</p></div>
+<button class="big" data-a="bcopy">Copy backup code</button>
+<textarea id="bout" readonly rows="3" style="width:100%;font:13px monospace;border-radius:12px;padding:8px">${enc()}</textarea>
+${fresh()?`<p class="lbl">Moving from another copy? Paste its code here.</p><textarea id="bin" rows="3" style="width:100%;font:16px monospace;border-radius:12px;padding:8px"></textarea><button class="sec" data-a="brest">Restore</button>`:''}
+<button class="sec" data-a="home">Back</button>`;return}
+  if(bsel!==null){
+    ui.innerHTML=`<div class="card"><h2>Bonus</h2><p class="lbl">What did you do, and about how long?</p></div>
+<div class="chips">${BONUS.map(b=>`<button class="sec ${bsel===b.id?'on':''}" data-a="bsel" data-b="${b.id}">${b.n}</button>`).join('')}</div>
+<div class="chips">${[15,30,45,60,90].map(v=>`<button class="sec" data-a="bmin" data-v="${v}" ${bsel?'':'disabled style="opacity:.4"'}>${v} min</button>`).join('')}</div>
+<button class="sec" data-a="home">Back</button>`;return}
+  ui.innerHTML=`<div class="row"><button class="big" data-a="go" data-m="floor">Floor</button><button class="big" data-a="go" data-m="gym">Gym</button></div>
+${handsOK()?`<button class="sec" data-a="go" data-m="hands">Hand set</button>`:''}
+<div class="row"><button class="sec" data-a="bonus">Bonus activity</button><button class="sec ${cooked()?'on':''}" data-a="cook">Hands are cooked${cooked()?' \u2713':''}</button></div>
+<button class="sec" data-a="backup">Backup</button>`;
+}
+ui.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='go'){sess={mode:b.dataset.m,done:new Set(),skip:new Set(),stand:false,sets:0,after:false};next()}
+  else if(a==='done'){const m=sess.cur;log(m.id,1,m.cat);sess.sets++;sess.done.add(m.id);sess.after=sess.mode!=='hands';if(sess.mode==='hands')next();else view()}
+  else if(a==='again'){sess.after=false;view()}
+  else if(a==='next')next();
+  else if(a==='swap'){sess.skip.add(sess.cur.id);next()}
+  else if(a==='stand'){sess.stand=!sess.stand;if(sess.stand&&!sess.cur?.st)next();else view()}
+  else if(a==='end'){sess=null;view()}
+  else if(a==='hold'){
+    let s=sess.cur.c;b.disabled=true;beep([660]);
+    timer=setInterval(()=>{s--;const tm=$('#tm');if(tm)tm.textContent=s;if(s<=0){clearInterval(timer);buzz([200,100,200]);beep([880,880]);if(tm)tm.textContent='0'}},1000);
+  }
+  else if(a==='bonus'){bsel='';view()}
+  else if(a==='bsel'){bsel=b.dataset.b;view()}
+  else if(a==='bmin'){const o=BONUS.find(x=>x.id===bsel);if(!o)return;log(o.id,Math.round(+b.dataset.v/10*o.f*2)/2,o.c);bsel=null;view()}
+  else if(a==='home'){bsel=null;bk=false;view()}
+  else if(a==='backup'){bk=true;view()}
+  else if(a==='bcopy'){const o=$('#bout');o.select();navigator.clipboard?.writeText(o.value).then(()=>{b.textContent='Copied'},()=>{b.textContent='Select the code and copy it'})}
+  else if(a==='brest'){try{const d=JSON.parse(decodeURIComponent(escape(atob($('#bin').value.trim()))));if(d.h!==hsh(d.s+'wmon'))throw 0;const n=JSON.parse(d.s);if(!n.meta||!n.days)throw 0;n.meta.maxSeen=Math.max(n.meta.maxSeen||0,S.meta.maxSeen);S=n;S.meta.del||=[];Object.keys(S.days).forEach(k=>save(k));save();bk=false;view()}catch(e){b.textContent='That code didn\u2019t work'}}
+  else if(a==='cook'){S.meta.cooked=cooked()?'':today();save();view()}
+});
+
+evolve();size();view();
+}
+</script>
+</body>
+</html>
